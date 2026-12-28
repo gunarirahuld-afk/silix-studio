@@ -1,9 +1,12 @@
+import ast
 import re
-import os
-import subprocess
-import tempfile
 from typing import Dict, Any, List, Optional, Tuple
 from app.models import SimulateResponse
+
+
+class RTLExpressionError(ValueError):
+    pass
+
 
 class VerilogRTLInterpreter:
     """
@@ -20,7 +23,7 @@ class VerilogRTLInterpreter:
     def __init__(self, verilog_code: str, testbench_code: Optional[str] = None, cycles: int = 16, reset_active_low: bool = True):
         self.code = verilog_code
         self.testbench_code = testbench_code
-        self.cycles = max(4, min(cycles, 256))
+        self.cycles = cycles
         self.reset_active_low = reset_active_low
         self.module_name = self._detect_module_name()
         self.ports: Dict[str, Dict[str, Any]] = {}
@@ -288,14 +291,104 @@ class VerilogRTLInterpreter:
         return expr
 
     def _eval_expr(self, expr_str: str, env: Dict[str, int]) -> int:
+        if len(expr_str) > 4096:
+            raise RTLExpressionError("RTL expression exceeds the supported length.")
         py_expr = self._convert_expr_to_python(expr_str)
         try:
-            allowed_globals = {"__builtins__": {}}
-            full_env = {**self.params, **env}
-            result = eval(py_expr, allowed_globals, full_env)
-            return int(result) if result is not None else 0
-        except Exception:
-            return 0
+            tree = ast.parse(py_expr, mode="eval")
+        except (SyntaxError, ValueError, RecursionError) as exc:
+            raise RTLExpressionError(f"Unsupported RTL expression: {expr_str!r}") from exc
+
+        full_env = {**self.params, **env}
+        return int(self._eval_node(tree.body, full_env))
+
+    def _eval_node(self, node: ast.AST, env: Dict[str, int], depth: int = 0) -> int:
+        if depth > 64:
+            raise RTLExpressionError("RTL expression is too deeply nested.")
+
+        def evaluate(child: ast.AST) -> int:
+            return self._eval_node(child, env, depth + 1)
+
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, bool)):
+            value = int(node.value)
+        elif isinstance(node, ast.Name):
+            if node.id not in env:
+                raise RTLExpressionError(f"Unknown RTL signal or parameter: {node.id}")
+            value = env[node.id]
+        elif isinstance(node, ast.BinOp):
+            left, right = evaluate(node.left), evaluate(node.right)
+            if isinstance(node.op, ast.Add):
+                value = left + right
+            elif isinstance(node.op, ast.Sub):
+                value = left - right
+            elif isinstance(node.op, ast.Mult):
+                value = left * right
+            elif isinstance(node.op, ast.BitAnd):
+                value = left & right
+            elif isinstance(node.op, ast.BitOr):
+                value = left | right
+            elif isinstance(node.op, ast.BitXor):
+                value = left ^ right
+            elif isinstance(node.op, ast.LShift):
+                if right < 0 or right > 4096:
+                    raise RTLExpressionError("RTL shift amount must be between 0 and 4096.")
+                value = left << right
+            elif isinstance(node.op, ast.RShift):
+                if right < 0 or right > 4096:
+                    raise RTLExpressionError("RTL shift amount must be between 0 and 4096.")
+                value = left >> right
+            else:
+                raise RTLExpressionError("Unsupported RTL binary operator.")
+        elif isinstance(node, ast.UnaryOp):
+            operand = evaluate(node.operand)
+            if isinstance(node.op, ast.UAdd):
+                value = operand
+            elif isinstance(node.op, ast.USub):
+                value = -operand
+            elif isinstance(node.op, ast.Invert):
+                value = ~operand
+            elif isinstance(node.op, ast.Not):
+                value = int(not operand)
+            else:
+                raise RTLExpressionError("Unsupported RTL unary operator.")
+        elif isinstance(node, ast.BoolOp):
+            values = [evaluate(item) for item in node.values]
+            if isinstance(node.op, ast.And):
+                value = int(all(values))
+            elif isinstance(node.op, ast.Or):
+                value = int(any(values))
+            else:
+                raise RTLExpressionError("Unsupported RTL logical operator.")
+        elif isinstance(node, ast.Compare):
+            left = evaluate(node.left)
+            result = True
+            for op, comparator in zip(node.ops, node.comparators):
+                right = evaluate(comparator)
+                if isinstance(op, ast.Eq):
+                    matched = left == right
+                elif isinstance(op, ast.NotEq):
+                    matched = left != right
+                elif isinstance(op, ast.Lt):
+                    matched = left < right
+                elif isinstance(op, ast.LtE):
+                    matched = left <= right
+                elif isinstance(op, ast.Gt):
+                    matched = left > right
+                elif isinstance(op, ast.GtE):
+                    matched = left >= right
+                else:
+                    raise RTLExpressionError("Unsupported RTL comparison operator.")
+                result = result and matched
+                left = right
+            value = int(result)
+        elif isinstance(node, ast.IfExp):
+            value = evaluate(node.body if evaluate(node.test) else node.orelse)
+        else:
+            raise RTLExpressionError("Unsupported RTL expression syntax.")
+
+        if abs(value).bit_length() > 4096:
+            raise RTLExpressionError("RTL expression result exceeds the supported width.")
+        return value
 
     def simulate(self) -> SimulateResponse:
         self.parse()
@@ -480,7 +573,7 @@ class RTLSimulator:
     def __init__(self, module_code: str, testbench_code: str = None, cycles: int = 16, top_module: str = None, reset_active_low: bool = True):
         self.module_code = module_code
         self.testbench_code = testbench_code
-        self.cycles = max(4, min(cycles, 256))
+        self.cycles = cycles
         self.top_module = top_module
         self.reset_active_low = reset_active_low
 

@@ -12,7 +12,7 @@
   
   <!-- Mermaid.js for Block Diagrams -->
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
-  <script>mermaid.initialize({ startOnLoad: false, theme: 'dark' });</script>
+  <script>mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'strict' });</script>
 
   <style>
     :root {
@@ -796,8 +796,8 @@
         ⚡ Run Simulation (Ctrl+Enter)
       </button>
 
-      <button class="btn-synth" onclick="synthesizeRTL()" title="Synthesize logic & calculate SkyWater 130nm ASIC area">
-        🏭 Synthesize Silicon
+      <button class="btn-synth" onclick="synthesizeRTL()" title="Estimate logic resources and SkyWater 130nm reference area">
+        🏭 Estimate Resources
       </button>
 
       <div class="dropdown">
@@ -1627,6 +1627,11 @@ endmodule`
       }
     }
 
+    function escapeHtml(value) {
+      const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+      return String(value).replace(/[&<>"']/g, char => entities[char]);
+    }
+
     function log(msg, type = 'log-info') {
       const box = document.getElementById('consoleOutput');
       const div = document.createElement('div');
@@ -1711,10 +1716,10 @@ endmodule`
     async function synthesizeRTL() {
       const code = document.getElementById('codeEditor').value.trim();
       if (!code) {
-        log("Please enter RTL design code to synthesize.", "log-err");
+        log("Please enter RTL design code to estimate.", "log-err");
         return;
       }
-      log("🏭 Synthesizing to SkyWater 130nm Standard Cell Library...", "log-banner");
+      log("🏭 Estimating resources with SkyWater 130nm reference cells...", "log-banner");
       try {
         const res = await fetch('/v1/rtl/synthesize', {
           method: 'POST',
@@ -1728,7 +1733,7 @@ endmodule`
           document.getElementById('synthArea').textContent = `${data.estimated_area_um2} um²`;
           document.getElementById('synthFmax').textContent = `${data.estimated_fmax_mhz} MHz`;
           document.getElementById('synthRawReport').textContent = data.report;
-          log(`[Synthesis] ${data.total_cells} cells | ${data.estimated_area_um2} um² area | ${data.estimated_fmax_mhz} MHz Fmax`, "log-success");
+          log(`[Estimate] ${data.total_cells} cells | ${data.estimated_area_um2} um² reference area | ${data.estimated_fmax_mhz} MHz estimated Fmax`, "log-success");
           // Switch to synthesis tab
           document.querySelectorAll('.tab-btn')[2].click();
         }
@@ -1918,10 +1923,10 @@ endmodule`
         if (sig.data !== undefined) {
           const rawHex = sig.data[cycle] || '0';
           const val = formatRadixValue(rawHex, currentRadix);
-          reads.push(`<span style="color:#818cf8">${sig.name}</span>=<b style="color:#fff">${val}</b>`);
+          reads.push(`<span style="color:#818cf8">${escapeHtml(sig.name)}</span>=<b style="color:#fff">${escapeHtml(val)}</b>`);
         } else {
           const bitVal = sig.wave[cycle] === 'p' ? '1 (rise)' : sig.wave[cycle];
-          reads.push(`<span style="color:#38bdf8">${sig.name}</span>=<b style="color:#fff">${bitVal}</b>`);
+          reads.push(`<span style="color:#38bdf8">${escapeHtml(sig.name)}</span>=<b style="color:#fff">${escapeHtml(bitVal)}</b>`);
         }
       });
       document.getElementById('probeHUD').innerHTML = `
@@ -2073,8 +2078,8 @@ endmodule`
         portG.innerHTML = `
           <rect x="${inX - 40}" y="${y - 14}" width="120" height="28" rx="6" fill="#0d1527" stroke="#1e293b" stroke-width="1.5" />
           <circle cx="${inX - 28}" cy="${y}" r="4" fill="#10b981" />
-          <text x="${inX - 18}" y="${y + 4}" fill="#f8fafc" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="600">${p.name}</text>
-          <text x="${inX + 68}" y="${y + 3}" fill="#64748b" font-family="'JetBrains Mono', monospace" font-size="9" text-anchor="end">${p.range_str !== '1-bit' ? p.range_str : ''}</text>
+          <text x="${inX - 18}" y="${y + 4}" fill="#f8fafc" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="600">${escapeHtml(p.name)}</text>
+          <text x="${inX + 68}" y="${y + 3}" fill="#64748b" font-family="'JetBrains Mono', monospace" font-size="9" text-anchor="end">${p.range_str !== '1-bit' ? escapeHtml(p.range_str) : ''}</text>
           <line x1="${inX + 80}" y1="${y}" x2="${inX + 110}" y2="${y}" stroke="${p.width > 1 ? '#818cf8' : '#38bdf8'}" stroke-width="${p.width > 1 ? 2.5 : 1.5}" />
         `;
         g.appendChild(portG);
@@ -2090,8 +2095,8 @@ endmodule`
           <line x1="${outX - 30}" y1="${y}" x2="${outX}" y2="${y}" stroke="${p.width > 1 ? '#818cf8' : '#38bdf8'}" stroke-width="${p.width > 1 ? 2.5 : 1.5}" />
           <rect x="${outX}" y="${y - 14}" width="120" height="28" rx="6" fill="#0d1527" stroke="#1e293b" stroke-width="1.5" />
           <circle cx="${outX + 108}" cy="${y}" r="4" fill="#38bdf8" />
-          <text x="${outX + 12}" y="${y + 4}" fill="#f8fafc" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="600">${p.name}</text>
-          <text x="${outX + 96}" y="${y + 3}" fill="#64748b" font-family="'JetBrains Mono', monospace" font-size="9" text-anchor="end">${p.range_str !== '1-bit' ? p.range_str : ''}</text>
+          <text x="${outX + 12}" y="${y + 4}" fill="#f8fafc" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="600">${escapeHtml(p.name)}</text>
+          <text x="${outX + 96}" y="${y + 3}" fill="#64748b" font-family="'JetBrains Mono', monospace" font-size="9" text-anchor="end">${p.range_str !== '1-bit' ? escapeHtml(p.range_str) : ''}</text>
         `;
         g.appendChild(portG);
       });
@@ -2141,8 +2146,8 @@ endmodule`
           </g>
 
           <!-- Block Title & Details -->
-          <text x="${blockX + 44}" y="${y + 24}" fill="#ffffff" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="700">${blk.label}</text>
-          <text x="${blockX + 44}" y="${y + 42}" fill="#94a3b8" font-family="'Inter', sans-serif" font-size="10">${blk.subtext || blk.type.toUpperCase()}</text>
+          <text x="${blockX + 44}" y="${y + 24}" fill="#ffffff" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="700">${escapeHtml(blk.label)}</text>
+          <text x="${blockX + 44}" y="${y + 42}" fill="#94a3b8" font-family="'Inter', sans-serif" font-size="10">${escapeHtml(blk.subtext || blk.type.toUpperCase())}</text>
           
           <!-- Interactive 'Click to Open Block' Pill Badge -->
           <g transform="translate(${blockX + 44}, ${y + 56})">
@@ -2313,11 +2318,11 @@ endmodule`
           const isInput = port.dir === 'IN';
           row.innerHTML = `
             <div style="display:flex; align-items:center; gap:8px;">
-              <span style="font-size:9px; font-weight:700; padding:1px 5px; border-radius:3px; background:${isInput ? 'rgba(56,189,248,0.15)' : 'rgba(16,185,129,0.15)'}; color:${isInput ? '#38bdf8' : '#10b981'};">${port.dir}</span>
-              <span style="color:#f8fafc; font-weight:600;">${port.name}</span>
+              <span style="font-size:9px; font-weight:700; padding:1px 5px; border-radius:3px; background:${isInput ? 'rgba(56,189,248,0.15)' : 'rgba(16,185,129,0.15)'}; color:${isInput ? '#38bdf8' : '#10b981'};">${escapeHtml(port.dir)}</span>
+              <span style="color:#f8fafc; font-weight:600;">${escapeHtml(port.name)}</span>
             </div>
             <div style="display:flex; align-items:center; gap:6px;">
-              <span class="port-val-badge">${probedVal}</span>
+              <span class="port-val-badge">${escapeHtml(probedVal)}</span>
               <span style="font-size:9px; color:${hasWave ? '#34d399' : '#64748b'};">${hasWave ? '● Live' : '○ Static'}</span>
             </div>
           `;
@@ -2337,7 +2342,7 @@ endmodule`
         row.className = 'cell-row';
         row.innerHTML = `
           <span style="color:#f59e0b; font-size:12px;">◈</span>
-          <span style="font-family:'JetBrains Mono', monospace; font-size:11px; color:#e2e8f0;">${c}</span>
+          <span style="font-family:'JetBrains Mono', monospace; font-size:11px; color:#e2e8f0;">${escapeHtml(c)}</span>
         `;
         cellsList.appendChild(row);
       });
@@ -2741,7 +2746,7 @@ endmodule`
         container.innerHTML = `
           <div class="diag-card clean">
             <div class="diag-title" style="color:var(--accent-emerald);">✓ Clean Synthesizable Hardware</div>
-            <div class="diag-desc">${data.pedagogical_summary}</div>
+            <div class="diag-desc">${escapeHtml(data.pedagogical_summary)}</div>
           </div>
         `;
         return;
@@ -2753,11 +2758,11 @@ endmodule`
         card.className = `diag-card ${isErr ? 'err' : 'warn'}`;
         card.innerHTML = `
           <div class="diag-title" style="color:${isErr ? 'var(--accent-rose)' : 'var(--accent-amber)'};">
-            <span>[${iss.rule}] ${iss.message}</span>
-            <span>Line ${iss.line || '?'}</span>
+            <span>[${escapeHtml(iss.rule)}] ${escapeHtml(iss.message)}</span>
+            <span>Line ${escapeHtml(iss.line || '?')}</span>
           </div>
-          <div class="diag-desc">${iss.explanation}</div>
-          <div class="diag-fix">💡 Recommended Fix: ${iss.fix_suggestion}</div>
+          <div class="diag-desc">${escapeHtml(iss.explanation)}</div>
+          <div class="diag-fix">💡 Recommended Fix: ${escapeHtml(iss.fix_suggestion)}</div>
         `;
         container.appendChild(card);
       });

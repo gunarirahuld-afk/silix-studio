@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException
 from app.models import SimulateRequest, SimulateResponse
-from app.services.simulator import RTLSimulator
+from app.services.simulator import RTLSimulator, RTLExpressionError
 
 router = APIRouter(prefix="/v1/rtl", tags=["Simulation & Waveforms"])
 
@@ -22,4 +22,7 @@ async def simulate_rtl(request: SimulateRequest):
         top_module=request.top_module,
         reset_active_low=request.reset_active_low
     )
-    return sim.run()
+    try:
+        return sim.run()
+    except RTLExpressionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

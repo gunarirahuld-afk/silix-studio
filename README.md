@@ -36,7 +36,7 @@ license: mit
    - **SkyWater 130nm PDK Cell Breakdown**: Lists physical standard cells (`sky130_fd_sc_hd__dfxtp_1`, `sky130_fd_sc_hd__fa_1`, etc.).
 
 2. **Cycle-Based Simulation & Waveforms 📊**
-   - Built-in Python simulator for small sequential and combinational designs (a subset of Verilog).
+   - Built-in Python simulator for small sequential and combinational designs (a subset of Verilog), limited to 1,024 cycles and 50,000 characters per source input.
    - Outputs standard **IEEE-1364 VCD (Value Change Dump)** files.
    - Renders interactive visual timing diagrams powered by **WaveDrom**.
 
@@ -75,6 +75,12 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 Open your browser to: **`http://localhost:8000`**
 
+On Windows, `Start-SILIX.bat` and `Stop-SILIX.bat` use paths relative to the
+repository and only stop the backend/tunnel processes they started. The
+launcher binds the API to localhost. A public Cloudflare tunnel is optional
+and requires confirmation; anyone with its URL can access the unauthenticated
+API.
+
 ---
 
 ## ☁️ Cloud Deployment
@@ -97,7 +103,7 @@ Open your browser to: **`http://localhost:8000`**
 
 ```bash
 pip install pytest
-pytest -q   # 9 tests
+pytest -q   # 13 tests
 ```
 
 ---

@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 # Linting & Pedagogical Diagnostics
 # ============================================================================
 class LintRequest(BaseModel):
-    code: str = Field(..., description="Verilog or SystemVerilog source code")
+    code: str = Field(..., max_length=50000, description="Verilog or SystemVerilog source code")
     top_module: Optional[str] = Field(None, description="Name of the top-level module (optional)")
     strict_mode: bool = Field(False, description="Treat best-practice warnings as errors")
 
@@ -30,8 +30,8 @@ class LintResponse(BaseModel):
 # Simulation & Waveform Generation
 # ============================================================================
 class SimulateRequest(BaseModel):
-    module_code: str = Field(..., description="RTL module source code (Verilog)")
-    testbench_code: Optional[str] = Field(None, description="Optional custom testbench code")
+    module_code: str = Field(..., max_length=50000, description="RTL module source code (Verilog)")
+    testbench_code: Optional[str] = Field(None, max_length=50000, description="Optional custom testbench code")
     cycles: int = Field(16, ge=1, le=1024, description="Number of clock cycles to simulate")
     top_module: Optional[str] = Field(None, description="Top module name")
     reset_active_low: bool = Field(True, description="True if reset is active low (rst_n), False if active high (rst)")
@@ -57,7 +57,7 @@ class SimulateResponse(BaseModel):
 # Circuit Schematic & Structural Analysis
 # ============================================================================
 class SchematicRequest(BaseModel):
-    code: str = Field(..., description="Verilog source code")
+    code: str = Field(..., max_length=50000, description="Verilog source code")
     top_module: Optional[str] = Field(None, description="Top module name")
 
 class PortInfo(BaseModel):

@@ -11,7 +11,7 @@ app = FastAPI(
         "**Next-Gen Silicon RTL Engineering Platform.**\n\n"
         "Provides cloud-native RTL linting, latch-inference detection, educational advice, "
         "cycle-accurate simulation with IEEE 1364 VCD traces, WaveDrom timing diagrams, "
-        "hardware block schematics, and logic synthesis with SkyWater 130nm ASIC area estimation."
+        "hardware block schematics, and heuristic RTL resource estimates with SkyWater 130nm reference-area estimates."
     ),
     version="2.0.0-production",
     docs_url="/docs",
@@ -22,7 +22,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

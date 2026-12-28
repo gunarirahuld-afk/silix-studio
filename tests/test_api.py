@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from fastapi.testclient import TestClient
 from app.main import app
+from app.services.simulator import RTLExpressionError, VerilogRTLInterpreter
 
 client = TestClient(app)
 
@@ -118,6 +119,41 @@ def test_simulate():
     assert "wavedrom" in data
     assert len(data["wavedrom"]["signal"]) > 0
     print("[PASS] /v1/rtl/simulate generated VCD and WaveDrom timing diagrams.")
+
+def test_simulator_expression_evaluator():
+    interpreter = VerilogRTLInterpreter("module test; endmodule", cycles=1)
+    assert interpreter._eval_expr("(a + 3) & 7", {"a": 6}) == 1
+    assert interpreter._eval_expr("(0 if (rst) else 1)", {"rst": 0}) == 1
+    for expression in ("().__class__", "__import__('os')"):
+        try:
+            interpreter._eval_expr(expression, {})
+        except RTLExpressionError:
+            pass
+        else:
+            raise AssertionError(f"Unsafe or unsupported expression was accepted: {expression}")
+
+def test_simulate_cycle_limit_is_honored():
+    code = """
+    module long_run(input clk, input rst_n, output reg [3:0] count);
+        always @(posedge clk) begin
+            if (!rst_n) count <= 0;
+            else count <= count + 1;
+        end
+    endmodule
+    """
+    for cycles in (1, 300):
+        res = client.post("/v1/rtl/simulate", json={"module_code": code, "cycles": cycles})
+        assert res.status_code == 200
+        assert res.json()["cycles_simulated"] == cycles
+
+def test_simulate_rejects_unsupported_expression():
+    code = """
+    module invalid(input clk, input rst_n, input a, output wire y);
+        assign y = a.__class__;
+    endmodule
+    """
+    res = client.post("/v1/rtl/simulate", json={"module_code": code})
+    assert res.status_code == 422
 
 def test_schematic():
     verilog = """
@@ -242,8 +278,12 @@ def test_synthesize():
     assert data["flip_flops"] == 4
     assert data["total_cells"] > 0
     assert data["estimated_area_um2"] > 0
-    assert "Yosys-Compatible Logic Synthesis" in data["report"]
+    assert "Heuristic RTL Resource Estimate" in data["report"]
     print(f"[PASS] /v1/rtl/synthesize: {data['total_cells']} cells, {data['estimated_area_um2']} um² SkyWater area, {data['estimated_fmax_mhz']} MHz Fmax.")
+
+def test_synthesize_rejects_unsupported_target():
+    res = client.post("/v1/rtl/synthesize", json={"code": "module top; endmodule", "target": "xilinx7"})
+    assert res.status_code == 422
 
 if __name__ == "__main__":
     test_health()

@@ -23,6 +23,6 @@ async def api_info():
             {"path": "/v1/rtl/lint", "method": "POST", "desc": "Hardware syntax linting & latch detection"},
             {"path": "/v1/rtl/simulate", "method": "POST", "desc": "Cycle-accurate simulation & waveform dump"},
             {"path": "/v1/rtl/schematic", "method": "POST", "desc": "Mermaid block diagram and port extraction"},
-            {"path": "/v1/rtl/synthesize", "method": "POST", "desc": "SkyWater 130nm standard cell synthesis & area estimation"}
+            {"path": "/v1/rtl/synthesize", "method": "POST", "desc": "Heuristic RTL resource and reference-area estimates"}
         ]
     }

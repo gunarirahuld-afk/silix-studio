@@ -1,10 +1,12 @@
 import re
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Literal
 from pydantic import BaseModel, Field
 
 class SynthesizeRequest(BaseModel):
-    code: str = Field(..., description="Verilog source code to synthesize")
-    target: str = Field("generic", description="Target technology: 'generic', 'skywater130', or 'xilinx7'")
+    code: str = Field(..., max_length=50000, description="Verilog source code to estimate")
+    target: Literal["generic", "skywater130"] = Field(
+        "generic", description="Reference technology used for the heuristic area estimate"
+    )
 
 class SynthesizeResponse(BaseModel):
     success: bool
@@ -31,9 +33,7 @@ class RTLSynthesizer:
 
     def synthesize(self) -> SynthesizeResponse:
         """
-        Synthesizes RTL code into gate-level cell primitives.
-        Estimates Flip-Flop count, LUT utilization, ASIC cell area (SkyWater 130nm standard cells),
-        and maximum estimated frequency (Fmax).
+        Estimates RTL resources with syntax heuristics; it does not invoke Yosys or create a netlist.
         """
         # 1. Count Flip-Flops (sequential state elements)
         reg_matches = re.finditer(r'\breg\s+(?:\[(\d+):(\d+)\]\s*)?([a-zA-Z_][a-zA-Z0-9_$,\s]*)', self.code)
@@ -93,9 +93,15 @@ class RTLSynthesizer:
             "sky130_fd_sc_hd__nand2_1 (NAND/AND Gates)": gate_cells
         }
 
+        target_name = (
+            "SkyWater 130nm HD (sky130_fd_sc_hd) reference"
+            if self.target == "skywater130"
+            else "Generic 130nm reference"
+        )
         report_lines = [
-            f"=== Yosys-Compatible Logic Synthesis Summary: {self.module_name} ===",
-            f"Target Library: {'SkyWater 130nm HD (sky130_fd_sc_hd)' if 'sky' in self.target else 'Generic CMOS 130nm'}",
+            f"=== Heuristic RTL Resource Estimate: {self.module_name} ===",
+            "Method: syntax-based estimate only; no netlist or timing analysis is run.",
+            f"Area reference: {target_name}",
             f"Total Standard Cells: {total_cells}",
             f"Sequential Flip-Flops: {dff_cells}",
             f"Estimated FPGA LUTs: {lut_count}",
